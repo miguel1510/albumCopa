@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Meu Álbum da Copa 2026</title>
+    <link rel="stylesheet" href="style.css">
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;700&display=swap" rel="stylesheet">
+</head>
+<body class="dark-theme">
+    <!-- NOVO: Menu Lateral de Navegação -->
+    <nav id="side-menu" class="side-nav">
+        <!-- As siglas das seleções serão inseridas aqui pelo app.js -->
+    </nav>
+
+    <header>
+        <div class="header-content">
+            <h1>🏆 MEU ÁLBUM <span>COPA 2026</span></h1>
+            
+            <div class="search-container">
+                <input type="text" id="search-input" placeholder="Ex: BRA 10">
+                <button id="search-btn">🔍</button>
+            </div>
+
+            <div id="user-stats">
+                <div class="stat-box">
+                    <span class="label">TENHO</span>
+                    <span id="total-owned" class="value">0</span>
+                </div>
+                <div class="stat-box">
+                    <span class="label">FALTAM</span>
+                    <span id="total-missing" class="value">980</span>
+                </div>
+                <button id="share-btn" title="Compartilhar Lista" style="background: var(--success); border: none; border-radius: 50%; width: 40px; height: 40px; cursor: pointer; margin-left: 10px; font-size: 1.2rem;">
+                    📲
+                </button>
+            </div>
+        </div>
+
+        <div class="progress-container">
+            <div class="progress-bar">
+                <div id="fill" class="progress-fill"></div>
+            </div>
+            <p id="percent-text">0% Completo</p>
+        </div>
+
+        <div class="filter-container" style="display: flex; justify-content: center; gap: 10px; margin-top: 15px; padding-bottom: 5px;">
+            <button class="filter-btn active" id="filter-all">Tudo</button>
+            <button class="filter-btn" id="filter-missing">Faltam</button>
+            <button class="filter-btn" id="filter-repeated">Repetidas</button>
+        </div>
+    </header>
+
+    <main id="sticker-grid">
+        <!-- As seleções e figurinhas serão geradas aqui pelo app.js -->
+    </main>
+
+    <script src="app.js"></script>
+    <script>
+        document.getElementById('share-btn').onclick = async () => {
+            const mensagem = gerarListaTroca();
+            if (navigator.share) {
+                try {
+                    await navigator.share({
+                        title: 'Minhas Figurinhas - Copa 2026',
+                        text: mensagem
+                    });
+                } catch (err) { console.log("Erro ao compartilhar"); }
+            } else {
+                navigator.clipboard.writeText(mensagem);
+                alert("Lista copiada para a área de transferência!");
+            }
+        };
+    </script>
+</body>
+</html>
