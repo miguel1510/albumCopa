@@ -1,3 +1,12 @@
+// --- CONFIGURAÇÃO SUPABASE ---
+const { createClient } = supabase;
+
+// URL corrigida e sua chave pública
+const SUPABASE_URL = 'https://gkurcttgnvkwickhsnny.supabase.co'; 
+const SUPABASE_KEY = 'sb_publishable_J4H-URcpURsPjR7ESJ40Lg_NiZfmmGb';
+
+const _supabase = createClient(SUPABASE_URL, SUPABASE_KEY);
+
 const TOTAL_GERAL = 980;
 let filtroAtual = 'all'; 
 
@@ -54,8 +63,27 @@ const SELECOES = [
     { nome: "África do Sul", sigla: "RSA", qtd: 20 }
 ];
 
-let figurinhasPossuidas = JSON.parse(localStorage.getItem('album_2026_data')) || {};
+let figurinhasPossuidas = {}; 
 const gridElement = document.getElementById('sticker-grid');
+
+// --- CARREGAR DADOS DO SUPABASE ---
+
+async function carregarDados() {
+    console.log("Iniciando carregamento do Supabase...");
+    const { data, error } = await _supabase.from('figurinhas').select('*');
+    
+    if (error) {
+        console.error("Erro ao conectar com o banco:", error);
+        figurinhasPossuidas = JSON.parse(localStorage.getItem('album_2026_data')) || {};
+    } else if (data) {
+        figurinhasPossuidas = {};
+        data.forEach(item => {
+            figurinhasPossuidas[item.id] = item.quantidade;
+        });
+        console.log("Banco sincronizado!");
+    }
+    renderizarAlbum();
+}
 
 // --- RENDERIZAÇÃO ---
 
@@ -88,7 +116,6 @@ function renderizarAlbum() {
             sticker.classList.add('sticker');
             sticker.id = fig.id;
 
-            // Lógica de ícones/texto
             if (selecao.sigla === "FWC") {
                 sticker.innerText = `F${fig.i}`; 
                 sticker.classList.add('special-sticker');
@@ -128,28 +155,36 @@ function renderizarAlbum() {
     atualizarEstatisticas();
 }
 
-// --- LÓGICA DE DADOS ---
+// --- LÓGICA DE DADOS (BANCO E LOCAL) ---
 
-function alternarFigurinha(id) {
-    if (figurinhasPossuidas[id]) {
-        delete figurinhasPossuidas[id];
-    } else {
-        figurinhasPossuidas[id] = 1;
-    }
-    salvarDados();
+async function alternarFigurinha(id) {
+    const qtdAtual = figurinhasPossuidas[id] || 0;
+    const novaQtd = qtdAtual > 0 ? 0 : 1;
+    
+    if (novaQtd === 0) delete figurinhasPossuidas[id];
+    else figurinhasPossuidas[id] = 1;
+    
+    renderizarAlbum(); 
+    await salvarNoBanco(id, novaQtd); 
 }
 
-function adicionarRepetida(id) {
-    if (!figurinhasPossuidas[id]) {
-        figurinhasPossuidas[id] = 1;
-    }
-    figurinhasPossuidas[id] += 1;
-    salvarDados();
-}
-
-function salvarDados() {
-    localStorage.setItem('album_2026_data', JSON.stringify(figurinhasPossuidas));
+async function adicionarRepetida(id) {
+    const qtdAtual = figurinhasPossuidas[id] || 0;
+    const novaQtd = (qtdAtual === 0) ? 2 : qtdAtual + 1;
+    
+    figurinhasPossuidas[id] = novaQtd;
     renderizarAlbum();
+    await salvarNoBanco(id, novaQtd);
+}
+
+async function salvarNoBanco(id, novaQtd) {
+    localStorage.setItem('album_2026_data', JSON.stringify(figurinhasPossuidas));
+
+    if (novaQtd <= 0) {
+        await _supabase.from('figurinhas').delete().eq('id', id);
+    } else {
+        await _supabase.from('figurinhas').upsert({ id: id, quantidade: novaQtd });
+    }
 }
 
 function atualizarEstatisticas() {
@@ -202,19 +237,17 @@ function gerarMenuLateral() {
 
                     window.scrollTo({ top: offsetPosition, behavior: 'smooth' });
                 }
-            }, 100);
+            }, 150);
         };
         menu.appendChild(btn);
     });
 }
 
-// --- BUSCA E COMPARTILHAMENTO ---
+// --- BUSCA E FILTROS ---
 
 function buscarFigurinha() {
     const searchInput = document.getElementById('search-input');
     let valor = searchInput.value.toUpperCase().trim();
-    
-    // Converte "BRA10" ou "BRA 10" para "BRA-10"
     const termo = valor.replace(/\s+/g, '').replace(/^([A-Z]+)(\d+)$/, '$1-$2');
     
     if (filtroAtual !== 'all') {
@@ -230,25 +263,8 @@ function buscarFigurinha() {
         } else {
             alert("Figurinha não encontrada! Use o formato SIGLA-NÚMERO (Ex: BRA-10)");
         }
-    }, 150);
+    }, 200);
 }
-
-function gerarListaTroca() {
-    let repetidas = [];
-    SELECOES.forEach(selecao => {
-        for (let i = 1; i <= selecao.qtd; i++) {
-            const id = `${selecao.sigla}-${i}`;
-            const qtd = figurinhasPossuidas[id] || 0;
-            if (qtd > 1) repetidas.push(`${id} (${qtd - 1}x)`);
-        }
-    });
-
-    return repetidas.length > 0 
-        ? `🏆 *Minhas Repetidas Copa 2026:*\n\n${repetidas.join('\n')}` 
-        : "Ainda não tenho repetidas! 😅";
-}
-
-// --- EVENTOS ---
 
 const searchBtn = document.getElementById('search-btn');
 if(searchBtn) searchBtn.onclick = buscarFigurinha;
@@ -273,4 +289,4 @@ document.querySelectorAll('.filter-btn').forEach(btn => {
 
 // Inicialização
 gerarMenuLateral();
-renderizarAlbum();
+carregarDados();
